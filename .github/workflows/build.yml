@@ -8,7 +8,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '17'
@@ -16,10 +16,22 @@ jobs:
         with:
           channel: stable
           cache: true
-      - run: flutter create --platforms=android --project-name docuhub --org com.docuhub .
-      - run: flutter pub get
-      - run: flutter build apk --release --no-shrink -t $( [ -f main.dart ] && echo main.dart || echo lib/main.dart )
+      - name: Prepare project
+        run: |
+          SRC=$(dirname "$(find . -name strings.dart -not -path './.git/*' | head -n1)")
+          PUB=$(find . -name pubspec.yaml -not -path './.git/*' | head -n1)
+          echo "dart files: $SRC"
+          echo "pubspec: $PUB"
+          mkdir -p /tmp/app/lib
+          cp "$SRC"/*.dart /tmp/app/lib/
+          cp "$PUB" /tmp/app/pubspec.yaml
+      - name: Build
+        working-directory: /tmp/app
+        run: |
+          flutter create --platforms=android --project-name docuhub --org com.docuhub .
+          flutter pub get
+          flutter build apk --release --no-shrink
       - uses: actions/upload-artifact@v4
         with:
           name: DocuHub-apk
-          path: build/app/outputs/flutter-apk/app-release.apk
+          path: /tmp/app/build/app/outputs/flutter-apk/app-release.apk
